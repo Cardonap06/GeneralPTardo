@@ -1,0 +1,48 @@
+{
+  "ge": {
+    "posiciones": [
+      {"id": "B1", "x": 1, "y": 1, "tipo": "base"},
+      {"id": 1, "x": 2, "y": 2, "tipo": "candidato", "radio_vigilancia": 2, "altura": 0},
+      {"id": "C2", "x": 6, "y": 2, "tipo": "candidato", "radio_vigilancia": 2, "altura": 3}
+    ],
+    "caminos": [
+      {"id": "C1", "origen": "B1", "destino": 1, "tiempo_pie": 2, "tiempo_moto": 1},
+      {"id": "C2", "origen": "B1", "destino": "C2", "tiempo_pie": null, "tiempo_moto": 2}
+    ],
+    "puentes": [
+      {"id": "P1", "origen": 1, "destino": "C2", "tiempo_pie": 2, "tiempo_moto": 1,
+       "resistencia_maxima": 10, "resistencia_actual": 7}
+    ]
+  },
+  "gm": {
+    "vertices": [
+      {"id": "E", "x": 0, "y": 2},
+      {"id": "A", "x": 4, "y": 2},
+      {"id": "D", "x": 4, "y": 6},
+      {"id": "S", "x": 8, "y": 2}
+    ],
+    "corredores": [
+      {"id": "EA", "origen": "E", "destino": "A", "longitud": 4, "velocidad": 2},
+      {"id": "AS", "origen": "A", "destino": "S", "longitud": 4, "velocidad": 2},
+      {"id": "ED", "origen": "E", "destino": "D", "longitud": 6, "velocidad": 1},
+      {"id": "DS", "origen": "D", "destino": "S", "longitud": 6, "velocidad": 1}
+    ],
+    "entrada": "E",
+    "salida": "S"
+  },
+  "configuracion": {
+    "k": 2,
+    "d0": 10,
+    "alfa": 0.05,
+    "beta": 0.1,
+    "presupuesto_inicial": 1000,
+    "unidades_defensivas": {
+      "infanteria": {"costo": 100, "dano": 10, "alcance_base": 5, "frecuencia": 1},
+      "francotirador": {"costo": 300, "dano": 50, "alcance_base": 20, "frecuencia": 0.5},
+      "artillero": {"costo": 500, "dano": 100, "alcance_base": 15, "frecuencia": 0.2}
+    },
+    "convoy": {"tanques": 1, "camiones": 1, "robots": 2},
+    "helicoptero": {"velocidad": 8, "costo": 200, "usos": 2},
+    "reconstruccion": {"tiempo": 15, "personal": 2}
+  }
+}
