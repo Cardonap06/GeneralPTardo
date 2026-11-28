@@ -61,8 +61,8 @@ def _kruskal(ge, posiciones, base):
     return arbol, elegidas
 
 
-def planificar_defensa(ge, gm, k, d0):
-    """Build the walking tree and select towers by marginal corridor coverage."""
+def planificar_defensa(ge, gm, k, d0, *, registrar_torre=None):
+    """Build the walking tree and optionally report each tower's selection score."""
     if type(k) is not int or k <= 0:
         raise ValueError("k debe ser un entero positivo.")
     if isinstance(d0, bool) or not isinstance(d0, Real) or not 0 < d0 < inf:
@@ -110,6 +110,9 @@ def planificar_defensa(ge, gm, k, d0):
         elegida = min(puntajes, key=lambda c: (-puntajes[c], tiempos[c], _orden_id(c)))
         if puntajes[elegida] <= 0:
             break
+        if registrar_torre is not None:
+            longitud_nueva = sum(corredores[c].longitud for c in cobertura[elegida] if c not in cubiertos)
+            registrar_torre(elegida, longitud_nueva, tiempos[elegida], puntajes[elegida])
         torres.append(elegida)
         cubiertos.update(cobertura.pop(elegida))
 
