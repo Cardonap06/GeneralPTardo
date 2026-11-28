@@ -20,6 +20,17 @@ class Camino(NamedTuple):
     habilitado: bool
 
 
+class Puente(NamedTuple):
+    id_camino: str | int
+    origen: str | int
+    destino: str | int
+    tiempo_pie: Real | None
+    tiempo_moto: Real | None
+    habilitado: bool
+    resistencia_maxima: int
+    resistencia_actual: int
+
+
 class GrafoElevado:
     def __init__(self):
         self._posiciones = {}
@@ -67,6 +78,44 @@ class GrafoElevado:
         self._adyacencia[id_posicion] = []
 
     def agregar_camino(self, id_camino, origen, destino, tiempo_pie=None, tiempo_moto=None):
+        self._validar_camino(id_camino, origen, destino, tiempo_pie, tiempo_moto)
+        self._guardar_camino(
+            Camino(id_camino, origen, destino, tiempo_pie, tiempo_moto, habilitado=True)
+        )
+
+    def agregar_puente(
+        self,
+        id_camino,
+        origen,
+        destino,
+        tiempo_pie=None,
+        tiempo_moto=None,
+        *,
+        resistencia_maxima,
+        resistencia_actual,
+    ):
+        self._validar_camino(id_camino, origen, destino, tiempo_pie, tiempo_moto)
+        if type(resistencia_maxima) is not int or resistencia_maxima <= 0:
+            raise ValueError("La resistencia máxima debe ser un entero positivo.")
+        if type(resistencia_actual) is not int or resistencia_actual <= 0:
+            raise ValueError("La resistencia actual debe ser un entero positivo.")
+        if resistencia_actual > resistencia_maxima:
+            raise ValueError("La resistencia actual no puede superar la máxima.")
+
+        self._guardar_camino(
+            Puente(
+                id_camino,
+                origen,
+                destino,
+                tiempo_pie,
+                tiempo_moto,
+                habilitado=True,
+                resistencia_maxima=resistencia_maxima,
+                resistencia_actual=resistencia_actual,
+            )
+        )
+
+    def _validar_camino(self, id_camino, origen, destino, tiempo_pie, tiempo_moto):
         if type(id_camino) is not int and not (
             type(id_camino) is str and id_camino.strip()
         ):
@@ -90,9 +139,8 @@ class GrafoElevado:
                     f"El tiempo {medio} debe ser un número finito mayor que cero."
                 )
 
-        self._caminos[id_camino] = Camino(
-            id_camino, origen, destino, tiempo_pie, tiempo_moto, habilitado=True
-        )
-        self._adyacencia[origen].append(id_camino)
-        if origen != destino:
-            self._adyacencia[destino].append(id_camino)
+    def _guardar_camino(self, camino):
+        self._caminos[camino.id_camino] = camino
+        self._adyacencia[camino.origen].append(camino.id_camino)
+        if camino.origen != camino.destino:
+            self._adyacencia[camino.destino].append(camino.id_camino)
