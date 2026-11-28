@@ -9,6 +9,7 @@ class Posicion(NamedTuple):
     x: Real
     y: Real
     tipo: str
+    radio_vigilancia: Real | None = None
 
 
 class Camino(NamedTuple):
@@ -51,7 +52,7 @@ class GrafoElevado:
         # Expose immutable copies of the adjacency lists.
         return {posicion: tuple(caminos) for posicion, caminos in self._adyacencia.items()}
 
-    def agregar_posicion(self, id_posicion, x, y, tipo):
+    def agregar_posicion(self, id_posicion, x, y, tipo, *, radio_vigilancia=None):
         if type(id_posicion) is not int and not (
             type(id_posicion) is str and id_posicion.strip()
         ):
@@ -74,7 +75,14 @@ class GrafoElevado:
         if tipo == "base" and any(pos.tipo == "base" for pos in self._posiciones.values()):
             raise ValueError("Ya existe una base en GE.")
 
-        self._posiciones[id_posicion] = Posicion(id_posicion, x, y, tipo)
+        if radio_vigilancia is not None and (
+            isinstance(radio_vigilancia, bool)
+            or not isinstance(radio_vigilancia, Real)
+            or not 0 <= radio_vigilancia < inf
+        ):
+            raise ValueError("El radio de vigilancia debe ser finito y no negativo.")
+
+        self._posiciones[id_posicion] = Posicion(id_posicion, x, y, tipo, radio_vigilancia)
         self._adyacencia[id_posicion] = []
 
     def agregar_camino(self, id_camino, origen, destino, tiempo_pie=None, tiempo_moto=None):
