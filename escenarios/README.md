@@ -16,6 +16,7 @@ Ambos grafos comparten unidades de distancia para las coordenadas, longitudes, r
 
 | Campo | Contenido |
 | --- | --- |
+| `nombre` | Texto opcional para el catálogo y la planificación. Si se omite, el juego usa el nombre del archivo. |
 | `k`, `d0` | Máximo de torres, entero positivo, y tiempo de referencia positivo en segundos. |
 | `alfa`, `beta` | Coeficientes finitos no negativos. `alfa` convierte daño estimado en segundos y `beta` se expresa en inverso de la unidad de altura. |
 | `presupuesto_inicial` | Saldo inicial no negativo en unidades monetarias del juego. |
