@@ -1,0 +1,55 @@
+{
+  "ge": {
+    "posiciones": [
+      {"id": "Base", "x": 4, "y": 22, "tipo": "base"},
+      {"id": "C1", "x": 14, "y": 12, "tipo": "candidato", "radio_vigilancia": 12, "altura": 2},
+      {"id": "H1", "x": 22, "y": 26, "tipo": "helipuerto"},
+      {"id": "C2", "x": 34, "y": 15, "tipo": "candidato", "radio_vigilancia": 12, "altura": 2},
+      {"id": "C3", "x": 44, "y": 24, "tipo": "candidato", "radio_vigilancia": 12, "altura": 2},
+      {"id": "C4", "x": 35, "y": 3, "tipo": "candidato", "radio_vigilancia": 12, "altura": 2}
+    ],
+    "caminos": [
+      {"id": "Base-H1", "origen": "Base", "destino": "H1", "tiempo_pie": 8, "tiempo_moto": 4},
+      {"id": "H1-C2", "origen": "H1", "destino": "C2", "tiempo_pie": 5, "tiempo_moto": 3},
+      {"id": "C2-C3", "origen": "C2", "destino": "C3", "tiempo_pie": 5, "tiempo_moto": 2}
+    ],
+    "puentes": [
+      {"id": "Base-C1", "origen": "Base", "destino": "C1", "tiempo_pie": 5, "tiempo_moto": 3, "resistencia_maxima": 2, "resistencia_actual": 2},
+      {"id": "C1-C2", "origen": "C1", "destino": "C2", "tiempo_pie": 9, "tiempo_moto": 4, "resistencia_maxima": 1, "resistencia_actual": 1},
+      {"id": "C1-C4", "origen": "C1", "destino": "C4", "tiempo_pie": 7, "tiempo_moto": 3, "resistencia_maxima": 2, "resistencia_actual": 2}
+    ]
+  },
+  "gm": {
+    "vertices": [
+      {"id": "E", "x": 2, "y": 6},
+      {"id": "A", "x": 17, "y": 8},
+      {"id": "B", "x": 30, "y": 9},
+      {"id": "C", "x": 25, "y": 20},
+      {"id": "S", "x": 49, "y": 14},
+      {"id": "D", "x": 38, "y": 2}
+    ],
+    "corredores": [
+      {"id": "E-A", "origen": "E", "destino": "A", "longitud": 16, "velocidad": 1},
+      {"id": "A-B", "origen": "A", "destino": "B", "longitud": 14, "velocidad": 1},
+      {"id": "B-S", "origen": "B", "destino": "S", "longitud": 20, "velocidad": 1},
+      {"id": "A-C", "origen": "A", "destino": "C", "longitud": 17, "velocidad": 1},
+      {"id": "C-S", "origen": "C", "destino": "S", "longitud": 26, "velocidad": 1},
+      {"id": "B-D", "origen": "B", "destino": "D", "longitud": 12, "velocidad": 1},
+      {"id": "D-S", "origen": "D", "destino": "S", "longitud": 18, "velocidad": 1}
+    ],
+    "entrada": "E",
+    "salida": "S"
+  },
+  "configuracion": {
+    "nombre": "Quebrada Honda",
+    "k": 3,
+    "d0": 10,
+    "alfa": 0.06,
+    "beta": 0.1,
+    "presupuesto_inicial": 1500,
+    "unidades_defensivas": {"infanteria": {"costo": 100, "dano": 10, "alcance_base": 5, "frecuencia": 1}, "francotirador": {"costo": 300, "dano": 50, "alcance_base": 20, "frecuencia": 0.5}, "artillero": {"costo": 500, "dano": 100, "alcance_base": 15, "frecuencia": 0.2}},
+    "convoy": {"tanques": 2, "camiones": 2, "robots": 4},
+    "helicoptero": {"velocidad": 6, "costo": 80, "usos": 3},
+    "reconstruccion": {"tiempo": 12, "personal": 1}
+  }
+}
