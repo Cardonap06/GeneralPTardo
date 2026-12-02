@@ -1,5 +1,3 @@
-from heapq import heappop, heappush
-from itertools import count
 from math import inf
 from numbers import Real
 from operator import attrgetter
@@ -17,21 +15,20 @@ def _dijkstra(adyacencia, aristas, origen, destino, costo_arista):
         if type(vertice) not in (str, int) or vertice not in adyacencia:
             raise ValueError(f"El vértice de {nombre} {vertice!r} no existe.")
 
-    # Break heap ties without comparing vertex IDs.
-    orden = count()
-    pendientes = [(0, next(orden), origen)]
     distancias = {origen: 0}
-    anteriores = {}
+    predecesores = {}
+    pendientes = {origen: None}
 
     while pendientes:
-        costo, _, actual = heappop(pendientes)
-        if costo != distancias[actual]:
-            continue
+        # Use insertion order to break ties between equal costs.
+        actual = min(pendientes, key=distancias.__getitem__)
+        del pendientes[actual]
+        costo = distancias[actual]
         if actual == destino:
             vertices_ruta = [destino]
             aristas_ruta = []
             while actual != origen:
-                actual, id_arista = anteriores[actual]
+                actual, id_arista = predecesores[actual]
                 vertices_ruta.append(actual)
                 aristas_ruta.append(id_arista)
             return Ruta(vertices_ruta[::-1], aristas_ruta[::-1], costo)
@@ -50,8 +47,10 @@ def _dijkstra(adyacencia, aristas, origen, destino, costo_arista):
             nuevo_costo = costo + peso
             if vecino not in distancias or nuevo_costo < distancias[vecino]:
                 distancias[vecino] = nuevo_costo
-                anteriores[vecino] = (actual, id_arista)
-                heappush(pendientes, (nuevo_costo, next(orden), vecino))
+                predecesores[vecino] = (actual, id_arista)
+                # Move an improved vertex to the end of the tie order.
+                pendientes.pop(vecino, None)
+                pendientes[vecino] = None
 
     return None
 
