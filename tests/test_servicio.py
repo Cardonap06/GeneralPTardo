@@ -84,3 +84,11 @@ def test_el_registro_describe_la_orden_y_la_llegada():
     t.reloj.avanzar_hasta(4)
     assert [e.tipo for e in t.eventos] == ["traslado", "llegada"]
     assert t.eventos[1].instante == 4
+
+
+def test_el_traslado_expone_cuando_termina_su_tramo_actual():
+    t = _servicio()
+    traslado = t.ordenar_traslado("B", "T2", "pie", [1])
+    assert traslado.llegada_tramo == 4
+    t.reloj.avanzar_hasta(4)
+    assert traslado.llegada_tramo == 10

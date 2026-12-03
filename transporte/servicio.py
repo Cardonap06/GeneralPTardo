@@ -31,6 +31,7 @@ class Traslado:
         self.destino = destino
         self.ruta = ruta
         self.indice = 0  # index of the leg being crossed
+        self.llegada_tramo = None  # clock time when the current leg ends
         self.activo = True
 
     @property
@@ -150,6 +151,7 @@ class Transporte:
             # A destroyed bridge never starts a new crossing; callers check first.
             raise RuntimeError(f"Se intentó iniciar un cruce por {arista.id_camino!r}, inhabilitado.")
         llegada = self.reloj.ahora + tiempo_tramo(arista, traslado.medio)
+        traslado.llegada_tramo = llegada
         self.reloj.programar(llegada, lambda: self._llegar_a_vertice(traslado))
 
     def _llegar_a_vertice(self, traslado):

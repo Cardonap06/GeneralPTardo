@@ -194,3 +194,9 @@ def test_la_distribucion_es_determinista():
         t.reloj.avanzar_hasta(1000)
         corridas.append([tuple(e) for e in t.eventos])
     assert corridas[0] == corridas[1]
+
+
+def test_el_vuelo_expone_su_instante_de_llegada():
+    t, p, v = _escenario(velocidad=5)
+    vuelo = v.autorizar_vuelo("B", "T2", [1])
+    assert isclose(vuelo.llegada, 0.6)
