@@ -514,7 +514,7 @@ class VistaPlanificacion(Lienzo):
         elif self.vivo is None or not self.vivo.transporte.soldados:
             self.text(247, 574, "Todavía no hay soldados en la base.", 16, MUTED)
         else:
-            soldiers = sorted(self.vivo.transporte.soldados.items(), key=lambda item: str(item[0]))
+            soldiers = sorted(self.vivo.transporte.soldados.items(), key=lambda item: (not isinstance(item[0], int), item[0] if isinstance(item[0], int) else 0, str(item[0])))
             for i, (key, soldier) in enumerate(soldiers[:4]):
                 self.box(244, 562 + i * 42, 1004, 39, WHITE, LINE, 4)
                 self.text(255, 572 + i * 42, f"{key} · {SPECIALTIES[soldier.especialidad]} · "
@@ -546,7 +546,7 @@ class VistaPlanificacion(Lienzo):
         ready = [(key, f"{str(key).zfill(2)} · {SPECIALTIES[s.especialidad]}")
                  for key, s in self.vivo.transporte.soldados.items()
                  if s.posicion == self.origin and s.estado in ("base", "torre", "detenido")]
-        return tuple(sorted(ready, key=lambda item: str(item[0]))[:7])
+        return tuple(sorted(ready, key=lambda item: (not isinstance(item[0], int), item[0] if isinstance(item[0], int) else 0, str(item[0]))))[:7]
 
     def set_mode(self, mode):
         self.mode = mode

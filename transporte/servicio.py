@@ -108,7 +108,14 @@ class Transporte:
         stopped and the reason is logged. Cost: one route search per group.
         """
         for traslado in list(self._detenidos):
+            # Drop groups whose soldiers were re-ordered or moved since they stopped.
             vertice = self.soldados[traslado.ids[0]].posicion
+            if any(
+                self.soldados[i].estado != "detenido" or self.soldados[i].posicion != vertice
+                for i in traslado.ids
+            ):
+                self._detenidos.remove(traslado)
+                continue
             try:
                 ruta = validar_traslado(
                     self.ge, self.soldados, self.torres, vertice, traslado.destino,
@@ -129,8 +136,21 @@ class Transporte:
                 f"por {' → '.join(map(str, ruta.vertices))} ({ruta.costo_total:g} s).",
             )
 
+    def soltar_detenidos(self, ids):
+        """Remove soldiers that received a new order from every stopped group."""
+        ids = set(ids)
+        for grupo in list(self._detenidos):
+            restantes = tuple(i for i in grupo.ids if i not in ids)
+            if len(restantes) == len(grupo.ids):
+                continue
+            if restantes:
+                grupo.ids = restantes
+            else:
+                self._detenidos.remove(grupo)
+
     def _despegar(self, traslado):
         """Reserve the seats, leave the current position and start moving."""
+        self.soltar_detenidos(traslado.ids)
         torre = self.torres.get(traslado.destino)
         for id_soldado in traslado.ids:
             if torre is not None:
