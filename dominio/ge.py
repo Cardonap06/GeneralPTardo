@@ -123,6 +123,23 @@ class GrafoElevado:
             )
         )
 
+    def establecer_resistencia(self, id_camino, resistencia):
+        """Set a bridge's current resistance; it is enabled exactly when it is above zero.
+
+        Zero means destroyed. The edge keeps its identity and data so it can be
+        rebuilt later. Validation happens before the edge is replaced.
+        """
+        puente = self._caminos.get(id_camino)
+        if not isinstance(puente, Puente):
+            raise ValueError(f"El camino {id_camino!r} no es un puente.")
+        if type(resistencia) is not int or not 0 <= resistencia <= puente.resistencia_maxima:
+            raise ValueError(
+                f"La resistencia debe ser un entero entre 0 y {puente.resistencia_maxima}."
+            )
+        self._caminos[id_camino] = puente._replace(
+            resistencia_actual=resistencia, habilitado=resistencia > 0
+        )
+
     def _validar_camino(self, id_camino, origen, destino, tiempo_pie, tiempo_moto):
         if type(id_camino) is not int and not (
             type(id_camino) is str and id_camino.strip()

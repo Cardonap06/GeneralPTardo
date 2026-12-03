@@ -13,7 +13,7 @@ from algoritmos.planificacion import planificar_defensa
 from dominio.ge import Puente
 from escenarios.carga import Escenario, cargar_escenario
 from ui import acciones
-from ui.estilo import BLUE, FOREST, GOLD, INK, LINE, MOSS, MUTED, RUST, SIZE, WHITE, Lienzo, font, terrain
+from ui.estilo import BLUE, FOREST, GOLD, INK, LINE, MOSS, MUTED, RUST, SIZE, WHITE, Lienzo, fit, font, terrain
 from ui.mapa import Mapa
 
 
@@ -101,6 +101,13 @@ class VistaPlanificacion(Lienzo):
     def config(self):
         return self.escenario.configuracion
 
+    @property
+    def vivo(self):
+        """Transport session of the loaded scenario; None in preview mode."""
+        if self.preview or self.escenario is None:
+            return None
+        return acciones.sesion(self.escenario)
+
     def seleccionar(self, index):
         self.index = index
         self.grupo = index // 2 * 2
@@ -108,7 +115,8 @@ class VistaPlanificacion(Lienzo):
             self.terreno = self.catalogo[index]
             self.escenario = self.terreno.escenario
         self.base = next(i for i, p in self.escenario.ge.posiciones.items() if p.tipo == "base")
-        self.layers = {"GE": True, "GM": True, "Árbol": False, "Ruta": True, "Cobertura": False}
+        self.layers = {"GE": True, "GM": True, "Árbol": False, "Ruta": True, "Cobertura": False,
+                       "Traslados": True}
         self.focus = None
         self.reset_form()
         self.modal = None
@@ -171,6 +179,8 @@ class VistaPlanificacion(Lienzo):
             return "Sin escenario cargado"
         if self.page == "Resultado":
             _, _, clock, _, balance = RESULTS[self.resultado]
+        elif self.vivo is not None:
+            clock, balance = int(self.vivo.reloj.ahora), self.vivo.presupuesto.disponible
         else:
             clock, balance = 0, self.config["presupuesto_inicial"]
         return f"{clock:03} / 300 s     •     {balance:,} cr".replace(",", ".")
@@ -243,8 +253,9 @@ class VistaPlanificacion(Lienzo):
             for key in scene.gm.corredores:
                 covered = layers.get("Cobertura") and key in plan.corredores_vigilados
                 self.d.line(geometry.trazos["GM", key], fill=BLUE if covered else "#9D9179", width=5)
+        ge = scene.ge if self.vivo is None else self.vivo.ge  # live bridge state
         if layers["GE"]:
-            for key, edge in scene.ge.caminos.items():
+            for key, edge in ge.caminos.items():
                 color = MOSS if edge.habilitado and getattr(edge, "resistencia_actual", 1) else RUST
                 points = geometry.trazos["GE", key]
                 for a, b in zip(points, points[1:]):
@@ -257,8 +268,10 @@ class VistaPlanificacion(Lienzo):
                 points = geometry.trazos["GM", key]
                 self.d.line(points, fill="#936532", width=6)
                 self.d.line(points, fill=GOLD, width=3)
+        if layers.get("Traslados") and self.vivo is not None:
+            self.draw_transfers(geometry)
         if layers["GE"] and not mini:
-            for key, edge in scene.ge.caminos.items():
+            for key, edge in ge.caminos.items():
                 if isinstance(edge, Puente):
                     points = geometry.trazos["GE", key]
                     nodes = (*geometry.ge.values(), *geometry.gm.values())
@@ -268,12 +281,32 @@ class VistaPlanificacion(Lienzo):
                     open_bridge = edge.habilitado and edge.resistencia_actual > 0
                     self.box(a - 9, b - 9, 18, 18, WHITE, r=3)
                     self.text(a, b, "Ⅱ" if open_bridge else "×", 13, MOSS if open_bridge else RUST, "bold", "mm")
+                    filled = int(18 * edge.resistencia_actual / edge.resistencia_maxima)
+                    self.box(a - 9, b + 11, 18, 4, LINE)
+                    if filled:
+                        self.box(a - 9, b + 11, filled, 4, MOSS if open_bridge else RUST)
         occupied = []
         for net, nodes in (("GM", geometry.gm), ("GE", geometry.ge)):
             if layers[net]:
                 for key, (a, b) in nodes.items():
                     self.map_node(net, key, a, b, pygame.Rect(x, y, w, h), mini, occupied)
         self.text(x + 12, y + 10, "N ↑", 12, FOREST, "mono")
+
+    def draw_transfers(self, geometry):
+        """Highlight the remaining route of every active trip and the helicopter leg."""
+        sesion = self.vivo
+        for traslado in sesion.transporte.traslados_activos:
+            color = BLUE if traslado.medio == "moto" else GOLD
+            for key in traslado.ruta.aristas[traslado.indice:]:
+                points = geometry.trazos["GE", key]
+                self.d.line(points, fill=WHITE, width=9)
+                self.d.line(points, fill=color, width=5)
+        flight = sesion.vuelos.vuelo
+        if flight is not None and sesion.vuelos.helicoptero.posicion in geometry.ge:
+            a = geometry.ge[sesion.vuelos.helicoptero.posicion]
+            b = geometry.ge[flight.destino]
+            self.dashed(a, b, RUST)
+            self.d.ellipse((b[0] - 7, b[1] - 7, b[0] + 7, b[1] + 7), outline=RUST, width=3)
 
     def dashed(self, a, b, color):
         length = dist(a, b)
@@ -337,7 +370,7 @@ class VistaPlanificacion(Lienzo):
         self.text(910, 206, "GE / GM", 12, MUTED, "mono", "rm")
         self.mapdraw(245, 240, 684, 335)
         for i, (key, enabled) in enumerate(self.layers.items()):
-            self.button(256 + i * 133, 594, 126, 38, ("✓ " if enabled else "+ ") + key,
+            self.button(256 + i * 112, 594, 106, 38, ("✓ " if enabled else "+ ") + key,
                         lambda k=key: self.layers.update({k: not self.layers[k]}),
                         "on" if enabled else "light", size=13)
         self.box(948, 177, 300, 477, WHITE, LINE, 5)
@@ -425,7 +458,7 @@ class VistaPlanificacion(Lienzo):
             else:
                 self.reloj_ejemplo_activo = command == "continuar"
             return
-        self.notice(acciones.controlar_reloj(self.escenario, command, speed))
+        self.notice(acciones.controlar_reloj(self.escenario, command, speed), "Reloj lógico")
 
     def simulation_panel(self):
         scene = self.escenario
@@ -436,7 +469,9 @@ class VistaPlanificacion(Lienzo):
         for i, line in enumerate(wrap(ruta_texto(scene.ruta_inicial.vertices), 27)[:3]):
             self.text(966, 367 + i * 21, line, 15)
         self.text(966, 444, "Personal en traslado", 15, MUTED)
-        self.text(966, 471, "0 soldados", 21, INK, "bold")
+        moving = 0 if self.vivo is None else sum(
+            s.estado == "transito" for s in self.vivo.transporte.soldados.values())
+        self.text(966, 471, f"{moving} soldados", 21, INK, "bold")
         self.button(966, 543, 262, 38, "Ver unidades del convoy", self.convoy_details)
         self.button(966, 596, 262, 37, "Avanzar 1 segundo", lambda: self.clock("avanzar"),
                     active=not self.preview or not self.reloj_ejemplo_activo)
@@ -450,9 +485,9 @@ class VistaPlanificacion(Lienzo):
                 for key, count in self.config["convoy"].items() if count]
         self.show("Unidades del convoy", rows or ["El escenario no incluye máquinas."])
 
-    def notice(self, message):
+    def notice(self, message, title="Acción pendiente"):
         if message:
-            self.show("Acción pendiente", [message])
+            self.show(title, [message])
 
     def personnel(self):
         self.title("Personal de la base", "Cada incorporación aparece en la base. Desde Transportes puedes asignarle un destino.")
@@ -476,14 +511,22 @@ class VistaPlanificacion(Lienzo):
             for i, (_, label) in enumerate(self.example_soldiers()):
                 self.box(244, 562 + i * 42, 1004, 39, WHITE, LINE, 4)
                 self.text(255, 572 + i * 42, f"{label} · {self.base} · Disponible", 14)
-        else:
+        elif self.vivo is None or not self.vivo.transporte.soldados:
             self.text(247, 574, "Todavía no hay soldados en la base.", 16, MUTED)
+        else:
+            soldiers = sorted(self.vivo.transporte.soldados.items(), key=lambda item: (not isinstance(item[0], int), item[0] if isinstance(item[0], int) else 0, str(item[0])))
+            for i, (key, soldier) in enumerate(soldiers[:4]):
+                self.box(244, 562 + i * 42, 1004, 39, WHITE, LINE, 4)
+                self.text(255, 572 + i * 42, f"{key} · {SPECIALTIES[soldier.especialidad]} · "
+                          f"{soldier.posicion or 'en tránsito'} · {soldier.estado.capitalize()}", 14)
+            if len(soldiers) > 4:
+                self.text(247, 733, f"… y {len(soldiers) - 4} más", 14, MUTED)
 
     def purchase_form(self, key):
         unit = self.config["unidades_defensivas"][key]
         self.show("Confirmar compra", [f"{SPECIALTIES[key]} · {unit['costo']} créditos",
                                        f"Posición de incorporación: {self.base}"])
-        self.confirm = lambda: self.notice(acciones.comprar(self.escenario, key))
+        self.confirm = lambda: self.notice(acciones.comprar(self.escenario, key), "Resultado de la compra")
 
     def reset_form(self):
         self.origin = self.base
@@ -498,7 +541,12 @@ class VistaPlanificacion(Lienzo):
     def available_soldiers(self):
         if self.preview and self.origin == self.base:
             return self.example_soldiers()
-        return ()
+        if self.vivo is None:
+            return ()
+        ready = [(key, f"{str(key).zfill(2)} · {SPECIALTIES[s.especialidad]}")
+                 for key, s in self.vivo.transporte.soldados.items()
+                 if s.posicion == self.origin and s.estado in ("base", "torre", "detenido")]
+        return tuple(sorted(ready, key=lambda item: (not isinstance(item[0], int), item[0] if isinstance(item[0], int) else 0, str(item[0]))))[:7]
 
     def set_mode(self, mode):
         self.mode = mode
@@ -587,25 +635,48 @@ class VistaPlanificacion(Lienzo):
             else:
                 self.pending_transfers()
             return
-        self.notice(acciones.confirmar_traslado(
+        message = acciones.confirmar_traslado(
             self.escenario, self.origin, self.dest, MODES[self.mode], tuple(self.selected),
-        ))
+        )
+        if not message.startswith("Orden rechazada"):
+            self.selected = []
+        self.notice(message, "Resultado de la orden")
 
     def invalid_example(self):
         self.show("Orden inválida", ["Selecciona al menos un soldado disponible para este medio."])
 
     def pending_transfers(self):
-        rows = ["Moto · 2 soldados · Base → C1 · próxima llegada en 3 s"] if self.preview else [
-            "Sin traslados pendientes. El módulo Transportes aún no registra órdenes.",
-        ]
+        if self.preview:
+            rows = ["Moto · 2 soldados · Base → C1 · próxima llegada en 3 s"]
+        else:
+            rows = self.live_transfers()
         self.show("Traslados en curso", rows)
+
+    def live_transfers(self):
+        """Describe active trips, the flight, stopped groups and bridge works."""
+        sesion = self.vivo
+        now = sesion.reloj.ahora
+        rows = [f"Traslado {t.id_traslado} · {'moto' if t.medio == 'moto' else 'a pie'} · soldados "
+                f"{list(t.ids)} · {t.origen} → {t.destino} · llega al próximo punto en "
+                f"{t.llegada_tramo - now:.1f} s" for t in sesion.transporte.traslados_activos]
+        flight = sesion.vuelos.vuelo
+        if flight is not None:
+            rows.append(f"Vuelo {flight.id_vuelo} · soldados {flight.pendientes} · hacia {flight.destino} · "
+                        f"aterriza en {flight.llegada - now:.1f} s")
+        rows.extend(f"Detenido · traslado {t.id_traslado} · soldados {list(t.ids)} · esperan ruta hacia {t.destino}"
+                    for t in sesion.transporte.detenidos)
+        rows.extend(f"Obra · puente {key} · termina en {end - now:.1f} s con {list(workers)}"
+                    for key, (end, workers) in sesion.puentes.obras.items())
+        return rows or ["Sin traslados pendientes."]
 
     def bridges(self):
         self.title("Estado de los puentes", "Cada cruce completo en moto consume un punto de resistencia. A pie se conserva.")
         if self.escenario is None:
             self.no_scenario()
             return
-        bridges = [(key, edge) for key, edge in self.escenario.ge.caminos.items() if isinstance(edge, Puente)]
+        ge = self.escenario.ge if self.vivo is None else self.vivo.ge
+        works = {} if self.vivo is None else self.vivo.puentes.obras
+        bridges = [(key, edge) for key, edge in ge.caminos.items() if isinstance(edge, Puente)]
         start = self.logpage * 4
         if not bridges:
             self.text(245, 218, "Este escenario no tiene puentes.", 18)
@@ -613,6 +684,8 @@ class VistaPlanificacion(Lienzo):
             y = 190 + j * 108
             hp = edge.resistencia_actual
             state = "Habilitado" if hp and edge.habilitado else "Colapsado"
+            if key in works:
+                state = f"En obra · faltan {works[key][0] - self.vivo.reloj.ahora:.0f} s"
             if self.preview and start + j == 0:
                 hp = 0
                 state = "Colapsado" if self.puente_ejemplo == 0 else "En obra · faltan 12 s"
@@ -637,22 +710,33 @@ class VistaPlanificacion(Lienzo):
         rows = [f"Puente {key} · {state}",
                 f"Requiere {settings['personal']} persona(s) de la base durante {settings['tiempo']:g} s."]
         self.show("Solicitar reconstrucción", rows)
-        self.confirm = lambda: self.notice(acciones.solicitar_reconstruccion(self.escenario, key))
+        self.confirm = lambda: self.notice(acciones.solicitar_reconstruccion(self.escenario, key),
+                                           "Resultado de la reconstrucción")
 
     def journal(self):
         self.title("Bitácora de campo", "Las decisiones más recientes aparecen primero. El tiempo corresponde al reloj lógico.")
+        messages = self.journal_rows()
+        for i, msg in enumerate(messages[:13]):
+            self.box(244, 186 + i * 42, 1004, 39, WHITE, LINE, 4)
+            self.text(255, 196 + i * 42, fit(msg, 975, 14), 14)
+        if len(messages) > 13:
+            self.text(247, 733, f"Se muestran los 13 eventos más recientes de {len(messages)}.", 13, MUTED)
+        if not messages:
+            self.text(247, 198, "Sin eventos. Carga un escenario para comenzar.", 16, MUTED)
+
+    def journal_rows(self):
+        """Newest first: what happened and why routes or structures changed."""
         if self.preview:
             messages = ["003 s     Ejemplo · Puente colapsado.",
                         "001 s     Ejemplo · Traslado en espera."]
         else:
             messages = []
+        if self.vivo is not None:
+            messages = [f"{event.instante:05.1f} s   {event.detalle}"
+                        for event in reversed(self.vivo.transporte.eventos)]
         if self.escenario:
             messages.append(f"000 s     Escenario validado. Ruta inicial disponible · {self.archivo}")
-        for i, msg in enumerate(messages):
-            self.box(244, 186 + i * 42, 1004, 39, WHITE, LINE, 4)
-            self.text(255, 196 + i * 42, msg, 14)
-        if not messages:
-            self.text(247, 198, "Sin eventos. Carga un escenario para comenzar.", 16, MUTED)
+        return messages
 
     def result(self):
         name, reason, time, eliminated, balance = RESULTS[self.resultado]
