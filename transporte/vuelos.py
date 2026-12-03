@@ -164,8 +164,23 @@ class ServicioVuelos:
         self._volar(vuelo, siguiente)
 
     def _siguiente_torre(self, vuelo):
-        """Next stop for the surplus. Replaced by the distance rule in the next commit."""
-        return None
+        """Nearest tower with free capacity, by Euclidean distance from the helicopter.
+
+        Ties go to the lowest ID. Towers already tried in this operation are
+        skipped. Free capacity counts reservations, so simultaneous flights
+        cannot overbook. O(T) per stop for T towers.
+        """
+        t = self.transporte
+        actual = t.ge.posiciones[self.helicoptero.posicion]
+        mejor = None
+        for id_torre, torre in t.torres.items():
+            if id_torre in vuelo.visitadas or torre.capacidad_libre == 0:
+                continue
+            posicion = t.ge.posiciones[id_torre]
+            clave = (dist((actual.x, actual.y), (posicion.x, posicion.y)), _orden_id(id_torre))
+            if mejor is None or clave < mejor[0]:
+                mejor = (clave, id_torre)
+        return None if mejor is None else mejor[1]
 
     def _cerrar(self, vuelo):
         self.helicoptero.terminar_operacion()

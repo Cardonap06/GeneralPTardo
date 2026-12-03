@@ -100,7 +100,7 @@ def test_a_helipuerto_y_a_la_base_son_destinos_validos():
     assert (t.soldados[1].estado, t.soldados[1].posicion) == (BASE, "B")
 
 
-def test_desembarco_limitado_por_la_capacidad_libre_y_el_resto_vuelve():
+def test_desembarco_limitado_por_la_capacidad_libre_y_el_resto_se_redistribuye():
     t, p, v = _escenario(soldados=5)
     for i in (1, 2):  # two seats already taken in T2
         t.torres["T2"].reservar(i)
@@ -111,7 +111,7 @@ def test_desembarco_limitado_por_la_capacidad_libre_y_el_resto_vuelve():
     t.reloj.avanzar_hasta(100)
     assert t.torres["T2"].capacidad_usada == 3
     assert t.soldados[3].posicion == "T2"
-    assert [t.soldados[i].estado for i in (4, 5)] == [BASE, BASE]
+    assert [t.soldados[i].posicion for i in (4, 5)] == ["T1", "T1"]  # nearest tower with room
     assert v.helicoptero.usos_restantes == 1  # the whole operation used one
 
 
@@ -122,5 +122,75 @@ def test_vuelos_simultaneos_no_superan_tres_por_torre():
     w.autorizar_vuelo("B", "T2", [5, 6])
     assert t.torres["T2"].capacidad_usada == 3  # seats held from authorization
     t.reloj.avanzar_hasta(100)
-    assert t.torres["T2"].capacidad_usada == 3
-    assert sum(1 for s in t.soldados.values() if s.estado == TORRE) == 3
+    assert t.torres["T2"].capacidad_usada == 3 and t.torres["T1"].capacidad_usada == 3
+    assert sum(1 for s in t.soldados.values() if s.estado == TORRE) == 6
+
+
+def _grafo_con_tres_torres():
+    from dominio.ge import GrafoElevado
+
+    ge = GrafoElevado()
+    ge.agregar_posicion("B", 1, 1, "base")
+    ge.agregar_posicion("A", 10, 1, "candidato", radio_vigilancia=1)
+    ge.agregar_posicion("Z", 12, 1, "candidato", radio_vigilancia=1)  # farther from A
+    ge.agregar_posicion("M", 10, 4, "candidato", radio_vigilancia=1)  # 3 from A
+    ge.agregar_posicion("N", 10, 4, "candidato", radio_vigilancia=1)  # tie with M
+    ge.agregar_camino("c", "B", "A", 1, 1)
+    return ge
+
+
+def _con_tres_torres(soldados):
+    t = Transporte(_grafo_con_tres_torres(), RelojSimple(), ["A", "Z", "M", "N"])
+    for i in range(1, soldados + 1):
+        t.agregar_soldado(i, "infanteria")
+    p = PresupuestoSimple(1000)
+    return t, p, ServicioVuelos(t, Helicoptero(1, 100, 1), p)
+
+
+def test_excedentes_a_la_torre_mas_cercana_y_empates_por_id():
+    t, p, v = _con_tres_torres(4)
+    for i in (5, 6, 7):  # A is full
+        t.torres["A"].reservar(i)
+    v.autorizar_vuelo("B", "A", [1, 2, 3, 4])
+    # A has no seat, so all four are surplus: M and N tie (distance 3), Z is 2 away -> Z first.
+    t.reloj.avanzar_hasta(1000)
+    ubicados = {i: t.soldados[i].posicion for i in (1, 2, 3, 4)}
+    assert ubicados == {1: "Z", 2: "Z", 3: "Z", 4: "M"}
+    assert [e.tipo for e in t.eventos].count("excedente") == 2
+
+
+def test_empate_de_distancia_se_resuelve_por_identificador():
+    t, p, v = _con_tres_torres(2)
+    t.torres["Z"].reservar(7)
+    t.torres["Z"].reservar(8)
+    t.torres["Z"].reservar(9)
+    for i in (5, 6, 7):
+        t.torres["A"].reservar(i)
+    v.autorizar_vuelo("B", "A", [1, 2])
+    t.reloj.avanzar_hasta(1000)
+    assert [t.soldados[i].posicion for i in (1, 2)] == ["M", "M"]  # M < N
+
+
+def test_si_no_caben_todos_regresan_a_la_base_con_un_solo_uso():
+    t, p, v = _con_tres_torres(2)
+    for torre in ("A", "Z", "M", "N"):
+        for i in (10, 11, 12):
+            t.torres[torre].reservar(f"{torre}{i}")
+    v.autorizar_vuelo("B", "A", [1, 2])
+    t.reloj.avanzar_hasta(1000)
+    assert [t.soldados[i].estado for i in (1, 2)] == [BASE, BASE]
+    assert v.helicoptero.usos_restantes == 0
+    assert "retorno" in [e.tipo for e in t.eventos]
+    assert (p.disponible, p.reservado) == (900, 0)
+
+
+def test_la_distribucion_es_determinista():
+    corridas = []
+    for _ in range(2):
+        t, p, v = _con_tres_torres(4)
+        for i in (5, 6, 7):
+            t.torres["A"].reservar(i)
+        v.autorizar_vuelo("B", "A", [1, 2, 3, 4])
+        t.reloj.avanzar_hasta(1000)
+        corridas.append([tuple(e) for e in t.eventos])
+    assert corridas[0] == corridas[1]
