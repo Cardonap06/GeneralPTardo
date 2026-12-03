@@ -59,7 +59,7 @@ def ejecutar(semilla, pasos=40, despues_de_cada_evento=None):
     rng, t, vuelos, presupuesto = construir(semilla)
 
     def correr_hasta(limite):
-        while t.reloj.pendientes and t.reloj._cola[0][0] <= limite:
+        while t.reloj.pendientes and t.reloj.proximo <= limite:
             t.reloj.paso()
             if despues_de_cada_evento:
                 despues_de_cada_evento(t, presupuesto)
