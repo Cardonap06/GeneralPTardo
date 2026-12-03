@@ -23,6 +23,7 @@ class Vuelo:
         self.reservas = set()  # soldiers holding a seat at ``destino``
         self.visitadas = set()  # towers already tried in this operation
         self.regreso = False
+        self.llegada = None  # clock time when the current leg lands
 
 
 class ServicioVuelos:
@@ -115,8 +116,8 @@ class ServicioVuelos:
             for id_soldado in vuelo.pendientes[: torre.capacidad_libre]:
                 torre.reservar(id_soldado)
                 vuelo.reservas.add(id_soldado)
-        duracion = self.duracion(desde, destino)
-        t.reloj.programar(t.reloj.ahora + duracion, lambda: self._aterrizar(vuelo))
+        vuelo.llegada = t.reloj.ahora + self.duracion(desde, destino)
+        t.reloj.programar(vuelo.llegada, lambda: self._aterrizar(vuelo))
 
     def _aterrizar(self, vuelo):
         t = self.transporte
