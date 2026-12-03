@@ -115,7 +115,8 @@ class VistaPlanificacion(Lienzo):
             self.terreno = self.catalogo[index]
             self.escenario = self.terreno.escenario
         self.base = next(i for i, p in self.escenario.ge.posiciones.items() if p.tipo == "base")
-        self.layers = {"GE": True, "GM": True, "Árbol": False, "Ruta": True, "Cobertura": False}
+        self.layers = {"GE": True, "GM": True, "Árbol": False, "Ruta": True, "Cobertura": False,
+                       "Traslados": True}
         self.focus = None
         self.reset_form()
         self.modal = None
@@ -252,8 +253,9 @@ class VistaPlanificacion(Lienzo):
             for key in scene.gm.corredores:
                 covered = layers.get("Cobertura") and key in plan.corredores_vigilados
                 self.d.line(geometry.trazos["GM", key], fill=BLUE if covered else "#9D9179", width=5)
+        ge = scene.ge if self.vivo is None else self.vivo.ge  # live bridge state
         if layers["GE"]:
-            for key, edge in scene.ge.caminos.items():
+            for key, edge in ge.caminos.items():
                 color = MOSS if edge.habilitado and getattr(edge, "resistencia_actual", 1) else RUST
                 points = geometry.trazos["GE", key]
                 for a, b in zip(points, points[1:]):
@@ -266,8 +268,10 @@ class VistaPlanificacion(Lienzo):
                 points = geometry.trazos["GM", key]
                 self.d.line(points, fill="#936532", width=6)
                 self.d.line(points, fill=GOLD, width=3)
+        if layers.get("Traslados") and self.vivo is not None:
+            self.draw_transfers(geometry)
         if layers["GE"] and not mini:
-            for key, edge in scene.ge.caminos.items():
+            for key, edge in ge.caminos.items():
                 if isinstance(edge, Puente):
                     points = geometry.trazos["GE", key]
                     nodes = (*geometry.ge.values(), *geometry.gm.values())
@@ -277,12 +281,32 @@ class VistaPlanificacion(Lienzo):
                     open_bridge = edge.habilitado and edge.resistencia_actual > 0
                     self.box(a - 9, b - 9, 18, 18, WHITE, r=3)
                     self.text(a, b, "Ⅱ" if open_bridge else "×", 13, MOSS if open_bridge else RUST, "bold", "mm")
+                    filled = int(18 * edge.resistencia_actual / edge.resistencia_maxima)
+                    self.box(a - 9, b + 11, 18, 4, LINE)
+                    if filled:
+                        self.box(a - 9, b + 11, filled, 4, MOSS if open_bridge else RUST)
         occupied = []
         for net, nodes in (("GM", geometry.gm), ("GE", geometry.ge)):
             if layers[net]:
                 for key, (a, b) in nodes.items():
                     self.map_node(net, key, a, b, pygame.Rect(x, y, w, h), mini, occupied)
         self.text(x + 12, y + 10, "N ↑", 12, FOREST, "mono")
+
+    def draw_transfers(self, geometry):
+        """Highlight the remaining route of every active trip and the helicopter leg."""
+        sesion = self.vivo
+        for traslado in sesion.transporte.traslados_activos:
+            color = BLUE if traslado.medio == "moto" else GOLD
+            for key in traslado.ruta.aristas[traslado.indice:]:
+                points = geometry.trazos["GE", key]
+                self.d.line(points, fill=WHITE, width=9)
+                self.d.line(points, fill=color, width=5)
+        flight = sesion.vuelos.vuelo
+        if flight is not None and sesion.vuelos.helicoptero.posicion in geometry.ge:
+            a = geometry.ge[sesion.vuelos.helicoptero.posicion]
+            b = geometry.ge[flight.destino]
+            self.dashed(a, b, RUST)
+            self.d.ellipse((b[0] - 7, b[1] - 7, b[0] + 7, b[1] + 7), outline=RUST, width=3)
 
     def dashed(self, a, b, color):
         length = dist(a, b)
@@ -346,7 +370,7 @@ class VistaPlanificacion(Lienzo):
         self.text(910, 206, "GE / GM", 12, MUTED, "mono", "rm")
         self.mapdraw(245, 240, 684, 335)
         for i, (key, enabled) in enumerate(self.layers.items()):
-            self.button(256 + i * 133, 594, 126, 38, ("✓ " if enabled else "+ ") + key,
+            self.button(256 + i * 112, 594, 106, 38, ("✓ " if enabled else "+ ") + key,
                         lambda k=key: self.layers.update({k: not self.layers[k]}),
                         "on" if enabled else "light", size=13)
         self.box(948, 177, 300, 477, WHITE, LINE, 5)
@@ -650,7 +674,9 @@ class VistaPlanificacion(Lienzo):
         if self.escenario is None:
             self.no_scenario()
             return
-        bridges = [(key, edge) for key, edge in self.escenario.ge.caminos.items() if isinstance(edge, Puente)]
+        ge = self.escenario.ge if self.vivo is None else self.vivo.ge
+        works = {} if self.vivo is None else self.vivo.puentes.obras
+        bridges = [(key, edge) for key, edge in ge.caminos.items() if isinstance(edge, Puente)]
         start = self.logpage * 4
         if not bridges:
             self.text(245, 218, "Este escenario no tiene puentes.", 18)
@@ -658,6 +684,8 @@ class VistaPlanificacion(Lienzo):
             y = 190 + j * 108
             hp = edge.resistencia_actual
             state = "Habilitado" if hp and edge.habilitado else "Colapsado"
+            if key in works:
+                state = f"En obra · faltan {works[key][0] - self.vivo.reloj.ahora:.0f} s"
             if self.preview and start + j == 0:
                 hp = 0
                 state = "Colapsado" if self.puente_ejemplo == 0 else "En obra · faltan 12 s"
@@ -682,7 +710,8 @@ class VistaPlanificacion(Lienzo):
         rows = [f"Puente {key} · {state}",
                 f"Requiere {settings['personal']} persona(s) de la base durante {settings['tiempo']:g} s."]
         self.show("Solicitar reconstrucción", rows)
-        self.confirm = lambda: self.notice(acciones.solicitar_reconstruccion(self.escenario, key))
+        self.confirm = lambda: self.notice(acciones.solicitar_reconstruccion(self.escenario, key),
+                                           "Resultado de la reconstrucción")
 
     def journal(self):
         self.title("Bitácora de campo", "Las decisiones más recientes aparecen primero. El tiempo corresponde al reloj lógico.")
