@@ -101,6 +101,13 @@ class VistaPlanificacion(Lienzo):
     def config(self):
         return self.escenario.configuracion
 
+    @property
+    def vivo(self):
+        """Transport session of the loaded scenario; None in preview mode."""
+        if self.preview or self.escenario is None:
+            return None
+        return acciones.sesion(self.escenario)
+
     def seleccionar(self, index):
         self.index = index
         self.grupo = index // 2 * 2
@@ -171,6 +178,8 @@ class VistaPlanificacion(Lienzo):
             return "Sin escenario cargado"
         if self.page == "Resultado":
             _, _, clock, _, balance = RESULTS[self.resultado]
+        elif self.vivo is not None:
+            clock, balance = int(self.vivo.reloj.ahora), self.vivo.presupuesto.disponible
         else:
             clock, balance = 0, self.config["presupuesto_inicial"]
         return f"{clock:03} / 300 s     •     {balance:,} cr".replace(",", ".")
@@ -425,7 +434,7 @@ class VistaPlanificacion(Lienzo):
             else:
                 self.reloj_ejemplo_activo = command == "continuar"
             return
-        self.notice(acciones.controlar_reloj(self.escenario, command, speed))
+        self.notice(acciones.controlar_reloj(self.escenario, command, speed), "Reloj lógico")
 
     def simulation_panel(self):
         scene = self.escenario
@@ -436,7 +445,9 @@ class VistaPlanificacion(Lienzo):
         for i, line in enumerate(wrap(ruta_texto(scene.ruta_inicial.vertices), 27)[:3]):
             self.text(966, 367 + i * 21, line, 15)
         self.text(966, 444, "Personal en traslado", 15, MUTED)
-        self.text(966, 471, "0 soldados", 21, INK, "bold")
+        moving = 0 if self.vivo is None else sum(
+            s.estado == "transito" for s in self.vivo.transporte.soldados.values())
+        self.text(966, 471, f"{moving} soldados", 21, INK, "bold")
         self.button(966, 543, 262, 38, "Ver unidades del convoy", self.convoy_details)
         self.button(966, 596, 262, 37, "Avanzar 1 segundo", lambda: self.clock("avanzar"),
                     active=not self.preview or not self.reloj_ejemplo_activo)
@@ -450,9 +461,9 @@ class VistaPlanificacion(Lienzo):
                 for key, count in self.config["convoy"].items() if count]
         self.show("Unidades del convoy", rows or ["El escenario no incluye máquinas."])
 
-    def notice(self, message):
+    def notice(self, message, title="Acción pendiente"):
         if message:
-            self.show("Acción pendiente", [message])
+            self.show(title, [message])
 
     def personnel(self):
         self.title("Personal de la base", "Cada incorporación aparece en la base. Desde Transportes puedes asignarle un destino.")
@@ -476,14 +487,22 @@ class VistaPlanificacion(Lienzo):
             for i, (_, label) in enumerate(self.example_soldiers()):
                 self.box(244, 562 + i * 42, 1004, 39, WHITE, LINE, 4)
                 self.text(255, 572 + i * 42, f"{label} · {self.base} · Disponible", 14)
-        else:
+        elif self.vivo is None or not self.vivo.transporte.soldados:
             self.text(247, 574, "Todavía no hay soldados en la base.", 16, MUTED)
+        else:
+            soldiers = sorted(self.vivo.transporte.soldados.items(), key=lambda item: str(item[0]))
+            for i, (key, soldier) in enumerate(soldiers[:4]):
+                self.box(244, 562 + i * 42, 1004, 39, WHITE, LINE, 4)
+                self.text(255, 572 + i * 42, f"{key} · {SPECIALTIES[soldier.especialidad]} · "
+                          f"{soldier.posicion or 'en tránsito'} · {soldier.estado.capitalize()}", 14)
+            if len(soldiers) > 4:
+                self.text(247, 733, f"… y {len(soldiers) - 4} más", 14, MUTED)
 
     def purchase_form(self, key):
         unit = self.config["unidades_defensivas"][key]
         self.show("Confirmar compra", [f"{SPECIALTIES[key]} · {unit['costo']} créditos",
                                        f"Posición de incorporación: {self.base}"])
-        self.confirm = lambda: self.notice(acciones.comprar(self.escenario, key))
+        self.confirm = lambda: self.notice(acciones.comprar(self.escenario, key), "Resultado de la compra")
 
     def reset_form(self):
         self.origin = self.base
@@ -498,7 +517,12 @@ class VistaPlanificacion(Lienzo):
     def available_soldiers(self):
         if self.preview and self.origin == self.base:
             return self.example_soldiers()
-        return ()
+        if self.vivo is None:
+            return ()
+        ready = [(key, f"{str(key).zfill(2)} · {SPECIALTIES[s.especialidad]}")
+                 for key, s in self.vivo.transporte.soldados.items()
+                 if s.posicion == self.origin and s.estado in ("base", "torre", "detenido")]
+        return tuple(sorted(ready, key=lambda item: str(item[0]))[:7])
 
     def set_mode(self, mode):
         self.mode = mode
@@ -587,18 +611,39 @@ class VistaPlanificacion(Lienzo):
             else:
                 self.pending_transfers()
             return
-        self.notice(acciones.confirmar_traslado(
+        message = acciones.confirmar_traslado(
             self.escenario, self.origin, self.dest, MODES[self.mode], tuple(self.selected),
-        ))
+        )
+        if not message.startswith("Orden rechazada"):
+            self.selected = []
+        self.notice(message, "Resultado de la orden")
 
     def invalid_example(self):
         self.show("Orden inválida", ["Selecciona al menos un soldado disponible para este medio."])
 
     def pending_transfers(self):
-        rows = ["Moto · 2 soldados · Base → C1 · próxima llegada en 3 s"] if self.preview else [
-            "Sin traslados pendientes. El módulo Transportes aún no registra órdenes.",
-        ]
+        if self.preview:
+            rows = ["Moto · 2 soldados · Base → C1 · próxima llegada en 3 s"]
+        else:
+            rows = self.live_transfers()
         self.show("Traslados en curso", rows)
+
+    def live_transfers(self):
+        """Describe active trips, the flight, stopped groups and bridge works."""
+        sesion = self.vivo
+        now = sesion.reloj.ahora
+        rows = [f"Traslado {t.id_traslado} · {'moto' if t.medio == 'moto' else 'a pie'} · soldados "
+                f"{list(t.ids)} · {t.origen} → {t.destino} · llega al próximo punto en "
+                f"{t.llegada_tramo - now:.1f} s" for t in sesion.transporte.traslados_activos]
+        flight = sesion.vuelos.vuelo
+        if flight is not None:
+            rows.append(f"Vuelo {flight.id_vuelo} · soldados {flight.pendientes} · hacia {flight.destino} · "
+                        f"aterriza en {flight.llegada - now:.1f} s")
+        rows.extend(f"Detenido · traslado {t.id_traslado} · soldados {list(t.ids)} · esperan ruta hacia {t.destino}"
+                    for t in sesion.transporte.detenidos)
+        rows.extend(f"Obra · puente {key} · termina en {end - now:.1f} s con {list(workers)}"
+                    for key, (end, workers) in sesion.puentes.obras.items())
+        return rows or ["Sin traslados pendientes."]
 
     def bridges(self):
         self.title("Estado de los puentes", "Cada cruce completo en moto consume un punto de resistencia. A pie se conserva.")
