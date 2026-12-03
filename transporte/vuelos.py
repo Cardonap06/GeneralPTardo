@@ -83,6 +83,7 @@ class ServicioVuelos:
         vuelo = Vuelo(self._siguiente, ids, origen, destino, token)
         self._siguiente += 1
         self.helicoptero.iniciar_operacion(origen)
+        t.soltar_detenidos(ids)
         for id_soldado in ids:
             soldado = t.soldados[id_soldado]
             torre_origen = t.torres.get(origen)
