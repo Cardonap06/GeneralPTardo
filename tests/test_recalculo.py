@@ -44,3 +44,30 @@ def test_el_que_ya_cruza_el_puente_termina_aunque_se_destruya():
     t.ge.establecer_resistencia("p1", 0)  # destroyed while crossing
     t.reloj.avanzar_hasta(100)
     assert t.soldados[1].posicion == "T2"
+
+
+def test_el_detenido_llega_despues_de_reconstruir_el_puente():
+    t = _servicio(3)
+    t.ordenar_traslado("B", "T2", "moto", [1])
+    t.ge.establecer_resistencia("p1", 0)
+    t.reloj.avanzar_hasta(50)
+    assert t.soldados[1].estado == DETENIDO
+    t.puentes.solicitar_reconstruccion("p1")  # workers 2 and 3
+    t.reloj.avanzar_hasta(60)  # rebuilt at 60
+    assert t.soldados[1].estado == "transito"
+    t.reloj.avanzar_hasta(100)
+    assert (t.soldados[1].estado, t.soldados[1].posicion) == (TORRE, "T2")
+    assert t.detenidos == () and "reanudado" in [e.tipo for e in t.eventos]
+
+
+def test_si_la_torre_destino_se_llena_el_detenido_sigue_detenido():
+    t = _servicio(5)
+    t.ordenar_traslado("B", "T2", "moto", [1])
+    t.ge.establecer_resistencia("p1", 0)
+    t.reloj.avanzar_hasta(50)
+    for i in (2, 3, 4):
+        t.torres["T2"].reservar(i)  # someone else filled the tower
+    t.puentes.solicitar_reconstruccion("p1")  # workers: 2 and 3 (still at the base)
+    t.reloj.avanzar_hasta(100)
+    assert t.soldados[1].estado == DETENIDO and len(t.detenidos) == 1
+    assert "reintento" in [e.tipo for e in t.eventos]
