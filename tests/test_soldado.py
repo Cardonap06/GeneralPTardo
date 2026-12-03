@@ -89,3 +89,28 @@ def test_constructor_valida_datos():
         Soldado("", "infanteria", "B")
     with pytest.raises(ValueError):
         Soldado(1, "infanteria", None)
+
+
+def test_obra_ocupa_al_soldado_de_la_base_y_no_ataca():
+    from transporte.soldado import OBRA
+
+    s = _soldado()
+    s.iniciar_obra()
+    assert (s.estado, s.posicion) == (OBRA, "B") and not s.puede_atacar
+    with pytest.raises(ValueError):
+        s.iniciar_transito()
+    with pytest.raises(ValueError):
+        s.iniciar_obra()
+    s.terminar_obra()
+    assert (s.estado, s.posicion) == (BASE, "B") and s.puede_atacar
+
+
+def test_solo_se_trabaja_en_obra_desde_la_base():
+    s = _soldado()
+    s.iniciar_transito()
+    s.llegar_a_torre("T1")
+    with pytest.raises(ValueError):
+        s.iniciar_obra()
+    with pytest.raises(ValueError):
+        s.terminar_obra()
+    assert s.estado == TORRE

@@ -4,13 +4,15 @@ BASE = "base"
 TRANSITO = "transito"
 TORRE = "torre"
 DETENIDO = "detenido"
+OBRA = "obra"
 
 ESPECIALIDADES = ("infanteria", "francotirador", "artillero")
 
 # A soldier can only leave a stationary state through TRANSITO, and can only
 # settle again from TRANSITO. This keeps "one position at a time" by design.
 _TRANSICIONES = {
-    BASE: (TRANSITO,),
+    BASE: (TRANSITO, OBRA),
+    OBRA: (BASE,),
     TORRE: (TRANSITO,),
     DETENIDO: (TRANSITO,),
     TRANSITO: (BASE, TORRE, DETENIDO),
@@ -46,13 +48,23 @@ class Soldado:
 
     @property
     def puede_atacar(self):
-        """Soldiers in transit do not attack."""
-        return self._estado != TRANSITO
+        """Soldiers in transit or rebuilding a bridge do not attack."""
+        return self._estado not in (TRANSITO, OBRA)
 
     def iniciar_transito(self):
         self._validar_transicion(TRANSITO)
         self._estado = TRANSITO
         self._posicion = None
+
+    def iniciar_obra(self):
+        """Leave the base roster to work on a bridge rebuild."""
+        self._validar_transicion(OBRA)
+        self._estado = OBRA
+
+    def terminar_obra(self):
+        """Return to the base after the rebuild."""
+        self._validar_transicion(BASE)
+        self._estado = BASE
 
     def llegar_a_base(self, base):
         self._asentar(BASE, base)
