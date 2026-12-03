@@ -31,6 +31,11 @@ class RelojSimple:
     def pendientes(self):
         return len(self._cola)
 
+    @property
+    def proximo(self):
+        """Time of the next event, or None if the queue is empty."""
+        return self._cola[0][0] if self._cola else None
+
     def programar(self, instante, accion):
         if isinstance(instante, bool) or not isinstance(instante, Real) or not self._ahora <= instante < inf:
             raise ValueError("El instante debe ser finito y no anterior al reloj.")

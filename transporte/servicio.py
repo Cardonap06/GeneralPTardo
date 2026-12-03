@@ -146,6 +146,9 @@ class Transporte:
 
     def _iniciar_tramo(self, traslado):
         arista = self.ge.caminos[traslado.ruta.aristas[traslado.indice]]
+        if not arista.habilitado:
+            # A destroyed bridge never starts a new crossing; callers check first.
+            raise RuntimeError(f"Se intentó iniciar un cruce por {arista.id_camino!r}, inhabilitado.")
         llegada = self.reloj.ahora + tiempo_tramo(arista, traslado.medio)
         self.reloj.programar(llegada, lambda: self._llegar_a_vertice(traslado))
 
