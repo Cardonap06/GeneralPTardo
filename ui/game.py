@@ -13,7 +13,7 @@ from algoritmos.planificacion import planificar_defensa
 from dominio.ge import Puente
 from escenarios.carga import Escenario, cargar_escenario
 from ui import acciones
-from ui.estilo import BLUE, FOREST, GOLD, INK, LINE, MOSS, MUTED, RUST, SIZE, WHITE, Lienzo, font, terrain
+from ui.estilo import BLUE, FOREST, GOLD, INK, LINE, MOSS, MUTED, RUST, SIZE, WHITE, Lienzo, fit, font, terrain
 from ui.mapa import Mapa
 
 
@@ -715,18 +715,28 @@ class VistaPlanificacion(Lienzo):
 
     def journal(self):
         self.title("Bitácora de campo", "Las decisiones más recientes aparecen primero. El tiempo corresponde al reloj lógico.")
+        messages = self.journal_rows()
+        for i, msg in enumerate(messages[:13]):
+            self.box(244, 186 + i * 42, 1004, 39, WHITE, LINE, 4)
+            self.text(255, 196 + i * 42, fit(msg, 975, 14), 14)
+        if len(messages) > 13:
+            self.text(247, 733, f"Se muestran los 13 eventos más recientes de {len(messages)}.", 13, MUTED)
+        if not messages:
+            self.text(247, 198, "Sin eventos. Carga un escenario para comenzar.", 16, MUTED)
+
+    def journal_rows(self):
+        """Newest first: what happened and why routes or structures changed."""
         if self.preview:
             messages = ["003 s     Ejemplo · Puente colapsado.",
                         "001 s     Ejemplo · Traslado en espera."]
         else:
             messages = []
+        if self.vivo is not None:
+            messages = [f"{event.instante:05.1f} s   {event.detalle}"
+                        for event in reversed(self.vivo.transporte.eventos)]
         if self.escenario:
             messages.append(f"000 s     Escenario validado. Ruta inicial disponible · {self.archivo}")
-        for i, msg in enumerate(messages):
-            self.box(244, 186 + i * 42, 1004, 39, WHITE, LINE, 4)
-            self.text(255, 196 + i * 42, msg, 14)
-        if not messages:
-            self.text(247, 198, "Sin eventos. Carga un escenario para comenzar.", 16, MUTED)
+        return messages
 
     def result(self):
         name, reason, time, eliminated, balance = RESULTS[self.resultado]

@@ -97,3 +97,24 @@ def test_la_pantalla_de_puentes_refleja_colapso_y_obra(vista):
     assert _pixeles(vista) != antes  # the card now reads "En obra"
     sesion.avanzar(sesion.puentes.tiempo)
     assert sesion.ge.caminos[puente].habilitado
+
+
+def test_la_bitacora_registra_cada_evento_de_puente_y_vuelo(vista):
+    sesion = acciones.sesion(vista.escenario)
+    puente = _primer_puente(vista)
+    torre = vista.escenario.plan_defensivo.torres[0]
+    for _ in range(3):
+        acciones.comprar(vista.escenario, "infanteria")
+    acciones.confirmar_traslado(vista.escenario, vista.base, torre, "Helicóptero", (1,))
+    sesion.ge.establecer_resistencia(puente, 0)
+    acciones.solicitar_reconstruccion(vista.escenario, puente)
+    sesion.avanzar(60)
+    filas = vista.journal_rows()
+    texto = "\n".join(filas)
+    for tipo in ("compra", "vuelo", "desembarco", "obra", "reconstruido"):
+        assert any(e.tipo == tipo for e in sesion.transporte.eventos)
+    assert len(filas) == len(sesion.transporte.eventos) + 1  # plus the scenario line
+    assert "Puente" in texto and "Vuelo 1" in texto and "reconstruido" in texto
+    assert filas[0].startswith("0") and "000 s     Escenario validado" in filas[-1]
+    vista.nav("Bitácora")
+    vista.render()
