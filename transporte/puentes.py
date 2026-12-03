@@ -73,6 +73,7 @@ class GestorPuentes:
             "reconstruido",
             f"Puente {id_puente} reconstruido y habilitado; {list(obreros)} vuelven a la base.",
         )
+        t.reintentar_detenidos()
 
     def cruce_terminado(self, id_puente):
         """A motorcycle finished crossing: one point of resistance, whatever its riders.

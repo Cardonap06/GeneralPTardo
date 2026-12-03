@@ -100,6 +100,34 @@ class Transporte:
         )
         return traslado
 
+    def reintentar_detenidos(self):
+        """Resume stopped groups after a connectivity change, in order of arrival.
+
+        Each group is validated like a new order; if it still cannot go it stays
+        stopped and the reason is logged. Cost: one route search per group.
+        """
+        for traslado in list(self._detenidos):
+            vertice = self.soldados[traslado.ids[0]].posicion
+            try:
+                ruta = validar_traslado(
+                    self.ge, self.soldados, self.torres, vertice, traslado.destino,
+                    traslado.medio, traslado.ids,
+                )
+            except ValueError as error:
+                self.registrar(
+                    "reintento",
+                    f"Traslado {traslado.id_traslado}: sigue detenido en {vertice}: {error}",
+                )
+                continue
+            self._detenidos.remove(traslado)
+            traslado.origen, traslado.ruta, traslado.indice, traslado.activo = vertice, ruta, 0, True
+            self._despegar(traslado)
+            self.registrar(
+                "reanudado",
+                f"Traslado {traslado.id_traslado}: la conectividad cambió; reanuda desde {vertice} "
+                f"por {' → '.join(map(str, ruta.vertices))} ({ruta.costo_total:g} s).",
+            )
+
     def _despegar(self, traslado):
         """Reserve the seats, leave the current position and start moving."""
         torre = self.torres.get(traslado.destino)
