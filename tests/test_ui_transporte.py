@@ -56,3 +56,44 @@ def test_flujo_comprar_ordenar_y_ver_traslados_en_curso(vista):
     _pulsar(vista, "Ver traslados en curso")
     assert vista.modal == "Traslados en curso" and "Traslado 1" in vista.rows[0]
     vista.render()
+
+
+def _primer_puente(vista):
+    from dominio.ge import Puente
+
+    return next(k for k, c in vista.escenario.ge.caminos.items() if isinstance(c, Puente))
+
+
+def _pixeles(vista):
+    """Pixels of the map area only (the side panels change with the clock)."""
+    return vista.render().crop((245, 240, 929, 575)).tobytes()
+
+
+def test_el_mapa_muestra_rutas_activas_y_puentes_colapsados(vista):
+    sesion = acciones.sesion(vista.escenario)
+    torre = vista.escenario.plan_defensivo.torres[0]
+    acciones.comprar(vista.escenario, "infanteria")
+    vista.nav("Simulación")
+    sin_ruta = _pixeles(vista)
+    assert "en marcha" in acciones.confirmar_traslado(vista.escenario, vista.base, torre, "Moto", (1,))
+    con_ruta = _pixeles(vista)
+    assert con_ruta != sin_ruta
+    vista.layers["Traslados"] = False
+    assert _pixeles(vista) == sin_ruta  # the route layer can be switched off
+    vista.layers["Traslados"] = True
+    sesion.ge.establecer_resistencia(_primer_puente(vista), 0)
+    assert _pixeles(vista) != con_ruta  # the destroyed bridge changes color and bar
+
+
+def test_la_pantalla_de_puentes_refleja_colapso_y_obra(vista):
+    sesion = acciones.sesion(vista.escenario)
+    puente = _primer_puente(vista)
+    sesion.ge.establecer_resistencia(puente, 0)
+    for _ in range(sesion.puentes.personal):
+        acciones.comprar(vista.escenario, "infanteria")
+    vista.nav("Puentes")
+    antes = _pixeles(vista)
+    assert acciones.solicitar_reconstruccion(vista.escenario, puente).startswith("Reconstrucción del puente")
+    assert _pixeles(vista) != antes  # the card now reads "En obra"
+    sesion.avanzar(sesion.puentes.tiempo)
+    assert sesion.ge.caminos[puente].habilitado
