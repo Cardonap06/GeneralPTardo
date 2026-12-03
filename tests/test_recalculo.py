@@ -7,7 +7,7 @@ from transporte.soldado import DETENIDO, TORRE
 
 def _servicio(n=2):
     t = Transporte(grafo_basico(), RelojSimple(), ["T1", "T2"])
-    GestorPuentes(t)
+    GestorPuentes(t, 10, 2)
     for i in range(1, n + 1):
         t.agregar_soldado(i, "infanteria")
     return t
