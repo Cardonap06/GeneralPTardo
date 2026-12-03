@@ -100,3 +100,30 @@ def test_constructor_rechaza_datos_invalidos():
         Torre("T1", ocupantes=(1, 1))
     with pytest.raises(ValueError):
         Torre("T1", ocupantes=(1, 2, 3, 4))
+
+
+def test_ocupar_convierte_la_reserva_sin_cambiar_la_capacidad_usada():
+    torre = Torre("T1")
+    torre.reservar(1)
+    torre.ocupar(1)
+    assert torre.ocupantes == frozenset({1}) and torre.reservas == frozenset()
+    assert torre.capacidad_usada == 1
+
+
+def test_ocupar_sin_reserva_no_cambia_nada():
+    torre = Torre("T1", ocupantes=(1,))
+    antes = _estado(torre)
+    for malo in (1, 99):
+        with pytest.raises(ValueError):
+            torre.ocupar(malo)
+    assert _estado(torre) == antes
+
+
+def test_salir_libera_el_cupo_y_rechaza_a_quien_no_ocupa():
+    torre = Torre("T1", ocupantes=(1, 2, 3))
+    torre.salir(2)
+    assert torre.capacidad_libre == 1
+    antes = _estado(torre)
+    with pytest.raises(ValueError):
+        torre.salir(2)
+    assert _estado(torre) == antes

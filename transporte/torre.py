@@ -54,5 +54,18 @@ class Torre:
             raise ValueError(f"El soldado {id_soldado!r} no tiene reserva en la torre {self.id_torre!r}.")
         self._reservas.remove(id_soldado)
 
+    def ocupar(self, id_soldado):
+        """Turn a reservation into an occupant; the used capacity does not change."""
+        if id_soldado not in self._reservas:
+            raise ValueError(f"El soldado {id_soldado!r} no tiene reserva en la torre {self.id_torre!r}.")
+        self._reservas.remove(id_soldado)
+        self._ocupantes.add(id_soldado)
+
+    def salir(self, id_soldado):
+        """Free the seat of an occupant that leaves the tower."""
+        if id_soldado not in self._ocupantes:
+            raise ValueError(f"El soldado {id_soldado!r} no ocupa la torre {self.id_torre!r}.")
+        self._ocupantes.remove(id_soldado)
+
     def __repr__(self):
         return f"Torre({self.id_torre!r}, usada={self.capacidad_usada}/{CAPACIDAD_MAXIMA})"
